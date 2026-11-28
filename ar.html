@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Ghost Mural · Camera</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+</head><body>
+<div id="ar"><img id="fixedArt" alt=""></div>
+
+<div class="top">
+  <a class="btn ghost small" href="index.html">‹ Info</a>
+  <span id="status" class="pill">Starting…</span>
+</div>
+<div id="hint" class="hint" style="display:none">Point at the<br>Ghost Mural sign</div>
+<div class="bottom">
+  <div class="side"><button id="pinBtn" class="btn ghost small" style="display:none">Can't find it?</button></div>
+  <button id="shutter" class="shutter" aria-label="Take photo"></button>
+  <div class="side r"></div>
+</div>
+<div id="flash" class="flash"></div>
+
+<div id="sheet" class="sheet">
+  <img id="shot" alt="Your photo">
+  <div class="row">
+    <button id="shareBtn" class="btn">Share</button>
+    <a id="saveBtn" class="btn ghost" download="ghost-mural.jpg">Save</a>
+    <button id="closeBtn" class="btn ghost">Back</button>
+  </div>
+  <p class="note" style="text-align:center">On iPhone you can also press and hold the photo to save it.</p>
+</div>
+
+<div id="loading" class="overlay"><div class="spin"></div><div id="loadMsg">Starting camera…<br><span class="note">Tap “Allow” when asked.</span></div></div>
+
+<script type="module">
+import * as THREE from 'three';
+import {MindARThree} from './vendor/mindar-image-three.prod.js';
+import {MURAL} from './mural.js';
+
+const $=id=>document.getElementById(id);
+const arEl=$('ar'), statusEl=$('status'), hint=$('hint'), pinBtn=$('pinBtn');
+let mode='scan'; // 'scan' | 'tracked' | 'pinned'
+let everFound=false, lastPhoto=null;
+$('fixedArt').src=MURAL.art;
+
+function setStatus(t,ok){statusEl.textContent=t;statusEl.classList.toggle('ok',!!ok)}
+function fail(msg){$('loading').style.display='flex';$('loading').innerHTML=`<h2>Camera didn't start</h2><p>${msg}</p><a class="btn" href="ar.html">Try again</a><a class="btn ghost" href="index.html">Back</a>`}
+
+if(!window.isSecureContext){fail('This page has to be opened over https:// for the camera to work.')}
+else start();
+
+async function start(){
+  const mindar=new MindARThree({
+    container:arEl, imageTargetSrc:MURAL.target,
+    uiLoading:'no', uiScanning:'no', uiError:'no',
+    filterMinCF:0.0001, filterBeta:0.001,   // smoother, less jitter
+    warmupTolerance:3, missTolerance:8,
+  });
+  const {renderer,scene,camera}=mindar;
+  renderer.domElement.style.zIndex='1';
+
+  // The artwork: a flat picture on the wall, centred on the printed sign
+  const tex=await new THREE.TextureLoader().loadAsync(MURAL.art);
+  tex.colorSpace=THREE.SRGBColorSpace;
+  const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:0,depthWrite:false});
+  const s=MURAL.artScale, aspect=tex.image.height/tex.image.width;
+  const art=new THREE.Mesh(new THREE.PlaneGeometry(s,s*aspect),mat);
+  art.position.z=0.02;
+  const anchor=mindar.addAnchor(0);
+  anchor.group.add(art);
+
+  anchor.onTargetFound=()=>{everFound=true; if(mode!=='pinned'){mode='tracked';hint.style.display='none';setStatus('Locked on ✓',true);pinBtn.style.display='none'}};
+  anchor.onTargetLost=()=>{ if(mode==='tracked'){mode='scan';mat.opacity=0;setStatus('Looking for the sign…');hint.style.display='grid';pinBtn.textContent='Can\'t find it?';pinBtn.style.display='flex'}};
+
+  try{ await mindar.start(); }
+  catch(e){ fail('Camera access was blocked or no camera was found. Check the browser\'s camera permission for this site and try again.'); return; }
+  if(!mindar.video||!mindar.video.srcObject){ fail('Camera access was blocked or no camera was found. Check the browser\'s camera permission for this site and try again.'); return; }
+
+  $('loading').style.display='none';
+  setStatus('Looking for the sign…'); hint.style.display='grid';
+  setTimeout(()=>{ if(!everFound && mode==='scan') pinBtn.style.display='flex' },8000);
+
+  const clock=new THREE.Clock();
+  renderer.setAnimationLoop(()=>{
+    const t=clock.getElapsedTime();
+    if(mode==='tracked'){ mat.opacity=Math.min(1,mat.opacity+0.06); art.position.z=0.02+0.03*Math.sin(t*1.2); }
+    renderer.render(scene,camera);
+  });
+
+  // Fallback: hold the art in the middle of the screen
+  pinBtn.onclick=()=>{
+    if(mode!=='pinned'){mode='pinned';art.visible=false;$('fixedArt').style.display='block';hint.style.display='none';setStatus('Art pinned to screen');pinBtn.textContent='Use tracking';}
+    else{mode='scan';art.visible=true;mat.opacity=0;$('fixedArt').style.display='none';hint.style.display='grid';setStatus('Looking for the sign…');pinBtn.textContent='Can\'t find it?';}
+  };
+
+  // Photo: camera frame + artwork + small credit line, saved as a JPEG
+  $('shutter').onclick=async()=>{
+    const W=arEl.clientWidth,H=arEl.clientHeight,dpr=Math.min(window.devicePixelRatio||1,2);
+    const c=document.createElement('canvas'); c.width=Math.round(W*dpr); c.height=Math.round(H*dpr);
+    const ctx=c.getContext('2d'); ctx.scale(dpr,dpr);
+    const v=mindar.video;
+    ctx.drawImage(v,parseFloat(v.style.left),parseFloat(v.style.top),parseFloat(v.style.width),parseFloat(v.style.height));
+    if(mode==='pinned'){ const r=$('fixedArt').getBoundingClientRect(); ctx.drawImage($('fixedArt'),r.left,r.top,r.width,r.height); ctx.globalAlpha=1; }
+    else { renderer.render(scene,camera); ctx.drawImage(renderer.domElement,0,0,W,H); }
+    ctx.font='600 14px system-ui,sans-serif'; ctx.fillStyle='rgba(0,0,0,.45)';
+    const label=`${MURAL.title} · ${MURAL.artist}`; const tw=ctx.measureText(label).width;
+    ctx.fillRect(12,H-40,tw+20,28); ctx.fillStyle='#fff'; ctx.fillText(label,22,H-21);
+    $('flash').style.opacity=.8; setTimeout(()=>$('flash').style.opacity=0,120);
+    const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9));
+    lastPhoto=new File([blob],'ghost-mural.jpg',{type:'image/jpeg'});
+    const url=URL.createObjectURL(blob); $('shot').src=url; $('saveBtn').href=url;
+    $('sheet').style.display='flex';
+  };
+  $('closeBtn').onclick=()=>{$('sheet').style.display='none'};
+  $('shareBtn').onclick=async()=>{
+    const pageUrl=new URL('index.html',location.href).href;
+    const data={files:[lastPhoto],title:MURAL.title,text:`${MURAL.title} by ${MURAL.artist}`};
+    try{
+      if(navigator.canShare&&navigator.canShare({files:[lastPhoto]})) await navigator.share(data);
+      else if(navigator.share) await navigator.share({title:MURAL.title,text:data.text,url:pageUrl});
+      else { $('saveBtn').click(); }
+    }catch(e){ /* user cancelled */ }
+  };
+}
+</script>
+</body></html>

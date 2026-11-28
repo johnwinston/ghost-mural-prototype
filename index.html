@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ghost Mural 01</title>
+<meta property="og:title" content="Ghost Mural 01"><meta property="og:image" content="assets/art.png">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<main class="info">
+  <div class="hero"><img id="heroImg" alt="Mural artwork"></div>
+  <p class="kicker">Ghost Mural</p>
+  <h1 id="title"></h1>
+  <p class="meta">by <a id="artist"></a> · <span id="loc"></span></p>
+  <p id="desc"></p>
+  <div class="cta">
+    <a class="btn" href="ar.html">View it on the wall</a>
+    <a class="btn ghost" href="target.html">Print the test sign</a>
+  </div>
+  <p class="note">Uses your camera. Nothing to install. Works in Safari on iPhone and Chrome on Android.</p>
+</main>
+<script type="module">
+import {MURAL} from './mural.js';
+heroImg.src=MURAL.art; title.textContent=MURAL.title; document.title=MURAL.title;
+artist.textContent=MURAL.artist; artist.href=MURAL.artistLink; loc.textContent=MURAL.location; desc.textContent=MURAL.description;
+</script>
+</body></html>
