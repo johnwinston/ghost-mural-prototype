@@ -5,26 +5,26 @@
 <style>
 @page{size:letter;margin:0.4in}
 body{margin:0;font:14px system-ui,sans-serif;color:#111;background:#fff}
-.page{max-width:7.6in;margin:0 auto;padding:16px;display:grid;grid-template-columns:1fr 2.1in;gap:18px;align-items:start}
-.page img{width:100%;display:block}
-.qr{text-align:center;border:2px solid #111;border-radius:10px;padding:10px}
-.qr canvas{width:100%!important;height:auto!important}
-.qr b{display:block;font-size:15px;margin-top:6px}
-.tips{grid-column:1/-1;font-size:12px;color:#444}
+.page{max-width:6.6in;margin:0 auto;padding:16px}
+.sign{position:relative}
+.sign img{width:100%;display:block}
+/* QR sits in the white window of the sign (350,1035 size 300 on the 1000x1400 artwork) */
+.sign canvas{position:absolute;left:35%;top:73.93%;width:30%!important;height:auto!important}
+.tips{font-size:12px;color:#444;margin-top:8px}
+#url{font-size:11px;color:#666}
 .noprint{max-width:7.6in;margin:12px auto 0;padding:0 16px}
 @media print{.noprint{display:none}}
 </style>
 </head><body>
 <div class="noprint"><button onclick="print()">Print this sign</button> &nbsp;<a href="index.html">Back to mural</a></div>
 <div class="page">
-  <img src="assets/target.png" alt="Ghost Mural tracking image">
-  <div class="qr"><canvas id="qr"></canvas><b>Scan to see the mural</b><small id="url"></small></div>
-  <div class="tips">Print at 100% (not “fit to page” shrunk much), tape it flat on a wall at about eye height, and keep it well lit. The colorful picture is what the camera locks onto; the QR code just opens the page.</div>
+  <div class="sign"><img src="assets/sign.png" alt="Ghost Mural sign"><canvas id="qr"></canvas></div>
+  <div class="tips">QR opens: <span id="url"></span><br>Print it, tape it flat on a wall at about eye height, and keep it lit. The whole sign is what the camera locks onto, and the QR code opens this wall's mural page. You can also just point your phone at this screen.</div>
 </div>
 <script src="vendor/qrcode.js"></script>
 <script>
 const u=new URL('index.html',location.href).href;
 document.getElementById('url').textContent=u.replace(/^https?:\/\//,'');
-QRCode.toCanvas(document.getElementById('qr'),u,{width:400,margin:1});
+QRCode.toCanvas(document.getElementById('qr'),u,{width:600,margin:1});
 </script>
 </body></html>

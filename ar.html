@@ -50,7 +50,7 @@ else start();
 
 async function start(){
   const mindar=new MindARThree({
-    container:arEl, imageTargetSrc:MURAL.target,
+    container:arEl, imageTargetSrc:new URLSearchParams(location.search).get('t')||MURAL.target,
     uiLoading:'no', uiScanning:'no', uiError:'no',
     filterMinCF:0.0001, filterBeta:0.001,   // smoother, less jitter
     warmupTolerance:3, missTolerance:8,
